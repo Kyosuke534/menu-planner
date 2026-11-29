@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>きょうの献立帳</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: 定食のお盆。主菜・副菜・汁物・ご飯を盆の上の配置で見せ、週と買い物は帳面のような表で続ける */
+:root {
+  --bg: #F3F5F1;
+  --surface: #FFFFFF;
+  --tray: #E6EAE3;
+  --ink: #1C2621;
+  --muted: #66736B;
+  --line: #D5DBD3;
+  --accent: #2E6A4D;        /* 海苔・抹茶の緑 */
+  --accent-ink: #FFFFFF;
+  --accent-soft: #DCEBE2;
+  --pop: #C8551F;           /* 柿色。使うのは提案ラベルだけ */
+  --pop-soft: #F7E3D8;
+  --meat: #B5473A; --fish: #2C6A92; --bean: #A7811B; --veg: #4C8A3A;
+  --f-display: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --f-body: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121815; --surface: #1A221E; --tray: #222C27; --ink: #E5ECE7; --muted: #94A39A; --line: #2F3A34;
+  --accent: #6FBF93; --accent-ink: #0E1A14; --accent-soft: #23392D; --pop: #F08A55; --pop-soft: #3A2519;
+  --meat: #E07B6E; --fish: #6FA9D3; --bean: #D8B24E; --veg: #86C26F; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #121815; --surface: #1A221E; --tray: #222C27; --ink: #E5ECE7; --muted: #94A39A; --line: #2F3A34;
+  --accent: #6FBF93; --accent-ink: #0E1A14; --accent-soft: #23392D; --pop: #F08A55; --pop-soft: #3A2519;
+  --meat: #E07B6E; --fish: #6FA9D3; --bean: #D8B24E; --veg: #86C26F; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 920px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 48px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.brand h1 { font-size: 1.6rem; font-weight: 900; letter-spacing: .02em; }
+.brand p { margin: 0; color: var(--muted); font-size: .85rem; }
+.status { font-size: .78rem; color: var(--muted); }
+.status.warn { color: var(--pop); }
+
+nav.tabs { display: flex; gap: 4px; background: var(--tray); padding: 4px; border-radius: 12px; margin-bottom: 20px; overflow-x: auto; }
+nav.tabs button { flex: 1; min-width: 72px; border: 0; background: transparent; padding: 8px 10px; border-radius: 9px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+nav.tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 7px 14px; border-radius: 999px; font-weight: 500; font-size: .88rem; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.btn.danger { color: var(--pop); }
+.btn.danger.armed { background: var(--pop); color: #fff; border-color: var(--pop); }
+.btn.small { padding: 4px 10px; font-size: .8rem; }
+.btn:disabled { opacity: .5; cursor: default; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* 今日 */
+.daybar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.daybar .date { font-family: var(--f-display); font-weight: 900; font-size: 1.35rem; }
+.daybar .date small { font-family: var(--f-body); font-weight: 500; font-size: .85rem; color: var(--muted); margin-left: 6px; }
+.badge { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .06em; padding: 2px 8px; border-radius: 999px; }
+.badge.proposed { background: var(--pop-soft); color: var(--pop); }
+.badge.fixed { background: var(--accent-soft); color: var(--accent); }
+
+.tray { background: var(--tray); border-radius: 22px; padding: 14px; display: grid; gap: 12px;
+  grid-template-columns: 1fr 1.35fr; grid-template-areas: "side main" "rice soup"; }
+.dish { background: var(--surface); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dish.main { grid-area: main; } .dish.side { grid-area: side; } .dish.soup { grid-area: soup; } .dish.rice { grid-area: rice; }
+.dish .slot { font-size: .72rem; font-weight: 700; color: var(--muted); letter-spacing: .1em; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.dish .name { font-family: var(--f-display); font-weight: 700; font-size: 1.15rem; line-height: 1.35; }
+.dish.main .name { font-size: 1.5rem; }
+.dish .meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: .78rem; color: var(--muted); align-items: center; }
+.dish .ing { font-size: .8rem; color: var(--muted); margin: 0; }
+.dish.rice { justify-content: center; align-items: flex-start; background: transparent; border: 1.5px dashed var(--line); }
+.dish.rice .name { color: var(--muted); font-size: 1rem; }
+.dish .empty { color: var(--muted); font-size: .9rem; }
+.shuffle { border: 0; background: var(--tray); border-radius: 999px; padding: 3px 10px; font-size: .75rem; font-weight: 700; color: var(--ink); }
+.shuffle:hover { background: var(--accent-soft); color: var(--accent); }
+.num { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.tag { display: inline-flex; align-items: center; gap: 4px; }
+.tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--muted)); }
+.p-肉 { --c: var(--meat); } .p-魚 { --c: var(--fish); } .p-卵・豆 { --c: var(--bean); } .p-野菜 { --c: var(--veg); }
+.summary { margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
+.summary .total { color: var(--muted); font-size: .85rem; }
+.opts { display: flex; flex-wrap: wrap; gap: 14px; font-size: .85rem; color: var(--muted); margin-top: 14px; }
+.opts label { display: inline-flex; gap: 6px; align-items: center; }
+
+@media (max-width: 560px) {
+  .tray { grid-template-columns: 1fr; grid-template-areas: "main" "side" "soup" "rice"; }
+  .dish.rice { display: none; }
+}
+
+/* 今週 */
+.weekhead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; margin-bottom: 12px; }
+.weekhead h2 { font-size: 1.15rem; }
+.week { display: grid; gap: 8px; }
+.wday { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: center; }
+.wday.today { border-color: var(--accent); }
+.wday .d { font-family: var(--f-display); font-weight: 700; line-height: 1.2; }
+.wday .d .dow { font-size: 1.1rem; }
+.wday .d .md { font-size: .75rem; color: var(--muted); font-family: var(--f-num); }
+.wday .d.sat .dow { color: var(--fish); } .wday .d.sun .dow { color: var(--meat); }
+.wday .menu { min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .9rem; }
+.wday .menu .m { font-weight: 700; }
+.wday .menu .none { color: var(--muted); }
+@media (max-width: 560px) { .wday { grid-template-columns: 52px 1fr; } .wday .act { grid-column: 1 / -1; justify-self: end; } }
+
+/* 買い物 */
+.shop { display: grid; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 8px 4px; }
+.shop label { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: center; padding: 6px 12px; border-radius: 8px; }
+.shop label:hover { background: var(--tray); }
+.shop input { width: 18px; height: 18px; accent-color: var(--accent); }
+.shop .qty { color: var(--muted); font-size: .82rem; text-align: right; }
+.shop label.done .item { text-decoration: line-through; color: var(--muted); }
+.shop .for { grid-column: 2 / -1; font-size: .74rem; color: var(--muted); margin-top: -4px; }
+
+/* レシピ帳 */
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 12px; font-size: .82rem; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.rlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.rcard { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; text-align: left; min-width: 0; }
+.rcard:hover { border-color: var(--accent); }
+.rcard .n { font-family: var(--f-display); font-weight: 700; }
+.rcard .meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: .76rem; color: var(--muted); }
+.form { background: var(--surface); border: 1px solid var(--accent); border-radius: 16px; padding: 16px; margin-bottom: 16px; display: grid; gap: 12px; }
+.form h3 { font-size: 1.05rem; }
+.fgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.field { display: grid; gap: 4px; font-size: .8rem; color: var(--muted); font-weight: 500; }
+.field input, .field select, .field textarea { font: inherit; font-size: .95rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; width: 100%; }
+.field textarea { min-height: 80px; resize: vertical; }
+.note { font-size: .8rem; color: var(--muted); }
+.emptybox { text-align: center; padding: 40px 16px; background: var(--surface); border: 1.5px dashed var(--line); border-radius: 18px; display: grid; gap: 10px; justify-items: center; }
+.emptybox h3 { font-size: 1.1rem; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 999px; font-size: .85rem; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.show { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>きょうの献立帳</h1>
+      <p>一汁二菜を、手持ちの料理から組み立てます</p>
+    </div>
+    <div class="status" id="status">読み込み中…</div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab-today" aria-selected="true" data-view="today">今日</button>
+    <button role="tab" id="tab-week" aria-selected="false" data-view="week">今週</button>
+    <button role="tab" id="tab-shop" aria-selected="false" data-view="shop">買い物</button>
+    <button role="tab" id="tab-recipes" aria-selected="false" data-view="recipes">レシピ帳</button>
+  </nav>
+
+  <main id="view"></main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+const STARTER = [
+  ["r-nikujaga","肉じゃが","main","和","肉",30,["豚こま肉 200g","じゃがいも 3個","にんじん 1本","玉ねぎ 1個","しらたき 1袋"]],
+  ["r-teriyaki","鶏の照り焼き","main","和","肉",20,["鶏もも肉 2枚","しょうゆ","みりん"]],
+  ["r-shogayaki","豚の生姜焼き","main","和","肉",15,["豚ロース薄切り 300g","玉ねぎ 1個","しょうが 1かけ","キャベツ 1/4個"]],
+  ["r-sake-shio","鮭の塩焼き","main","和","魚",15,["生鮭 2切れ","大根 5cm"]],
+  ["r-saba-miso","サバの味噌煮","main","和","魚",25,["サバ 2切れ","しょうが 1かけ","味噌"]],
+  ["r-buridaikon","ぶり大根","main","和","魚",40,["ぶり 2切れ","大根 1/2本","しょうが 1かけ"]],
+  ["r-mabo","麻婆豆腐","main","中","卵・豆",20,["木綿豆腐 1丁","豚ひき肉 150g","長ねぎ 1本","豆板醤"]],
+  ["r-hoikoro","回鍋肉","main","中","肉",15,["豚バラ薄切り 200g","キャベツ 1/4個","ピーマン 2個","甜麺醤"]],
+  ["r-ebichiri","エビチリ","main","中","魚",20,["むきえび 250g","長ねぎ 1/2本","ケチャップ","豆板醤"]],
+  ["r-hamburg","ハンバーグ","main","洋","肉",35,["合いびき肉 300g","玉ねぎ 1個","卵 1個","パン粉"]],
+  ["r-chicken-saute","チキンソテー","main","洋","肉",20,["鶏もも肉 2枚","にんにく 1かけ","ブロッコリー 1株"]],
+  ["r-meuniere","鮭のムニエル","main","洋","魚",15,["生鮭 2切れ","バター","レモン 1個","小麦粉"]],
+  ["r-tofu-hamburg","豆腐ハンバーグ","main","和","卵・豆",30,["木綿豆腐 1丁","鶏ひき肉 200g","大葉 5枚","大根 5cm"]],
+  ["r-niratama","ニラ玉","main","中","卵・豆",10,["卵 4個","ニラ 1束"]],
+  ["r-ohitashi","ほうれん草のおひたし","side","和","野菜",10,["ほうれん草 1束","かつお節"]],
+  ["r-kinpira","きんぴらごぼう","side","和","野菜",20,["ごぼう 1本","にんじん 1/2本","いりごま"]],
+  ["r-hijiki","ひじきの煮物","side","和","野菜",25,["乾燥ひじき 15g","にんじん 1/2本","油揚げ 1枚"]],
+  ["r-potesara","ポテトサラダ","side","洋","野菜",25,["じゃがいも 3個","きゅうり 1本","ハム 4枚","マヨネーズ"]],
+  ["r-coleslaw","コールスロー","side","洋","野菜",10,["キャベツ 1/4個","にんじん 1/2本","コーン缶 1缶"]],
+  ["r-harusame","春雨サラダ","side","中","野菜",15,["春雨 40g","きゅうり 1本","ハム 4枚"]],
+  ["r-namul","もやしのナムル","side","中","野菜",10,["もやし 1袋","ごま油","いりごま"]],
+  ["r-hiyayakko","冷奴","side","和","卵・豆",5,["絹豆腐 1丁","長ねぎ 1/2本","しょうが 1かけ"]],
+  ["r-dashimaki","だし巻き卵","side","和","卵・豆",10,["卵 3個","白だし"]],
+  ["r-tomato-marine","トマトのマリネ","side","洋","野菜",10,["トマト 2個","玉ねぎ 1/2個","オリーブオイル"]],
+  ["r-misoshiru","豆腐とわかめの味噌汁","soup","和","卵・豆",10,["絹豆腐 1/2丁","乾燥わかめ","長ねぎ 1/2本","味噌"]],
+  ["r-tonjiru","豚汁","soup","和","肉",25,["豚バラ薄切り 100g","大根 5cm","にんじん 1/2本","ごぼう 1/2本","味噌"]],
+  ["r-asari","あさりの味噌汁","soup","和","魚",10,["あさり 200g","味噌","長ねぎ 1/2本"]],
+  ["r-tamago-soup","中華風卵スープ","soup","中","卵・豆",10,["卵 2個","長ねぎ 1/2本","鶏がらスープの素"]],
+  ["r-consomme","野菜のコンソメスープ","soup","洋","野菜",15,["玉ねぎ 1/2個","にんじん 1/2本","キャベツ 1/8個","コンソメ"]],
+  ["r-minestrone","ミネストローネ","soup","洋","野菜",25,["トマト缶 1缶","玉ねぎ 1個","にんじん 1/2本","ベーコン 2枚"]],
+].map(([id,name,cat,genre,protein,time,ing]) => ({ id, name, cat, genre, protein, time, ing }));
+
+const CAT = { main: "主菜", side: "副菜", soup: "汁物" };
+const SLOTS = ["main", "side", "soup"];
+const DOW = ["日","月","火","水","木","金","土"];
+const $ = (s, el = document) => el.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+
+// ---- 日付 ----
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
+const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d); };
+const TODAY = ymd(new Date());
+const weekStart = s => { const d = parse(s); const w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return ymd(d); };
+const label = s => { const d = parse(s); return { md: `${d.getMonth()+1}/${d.getDate()}`, dow: DOW[d.getDay()], day: d.getDay() }; };
+
+// ---- 状態 ----
+const state = {
+  mode: "loading",       // loading | db | local
+  recipes: new Map(),
+  plans: new Map(),      // date -> {main, side, soup}
+  drafts: new Map(),     // date -> 未保存の提案
+  view: "today",
+  day: TODAY,
+  weekOf: weekStart(TODAY),
+  quick: ls.get("kondate.quick", false),
+  filter: "all",
+  editing: null,         // null | "new" | recipe id
+  readOnly: false,
+};
+let db = null;
+
+// ---- 保存先 ----
+const store = {
+  async saveRecipe(r) {
+    const { id, ...body } = r;
+    if (state.mode === "db") return db.collection("recipes").doc(id).set(body);
+    state.recipes.set(id, r); localSave(); render();
+  },
+  async deleteRecipe(id) {
+    if (state.mode === "db") return db.collection("recipes").doc(id).delete();
+    state.recipes.delete(id); localSave(); render();
+  },
+  async savePlan(date, p) {
+    if (state.mode === "db") return db.collection("plans").doc(date).set(p);
+    state.plans.set(date, p); localSave(); render();
+  },
+  async deletePlan(date) {
+    if (state.mode === "db") return db.collection("plans").doc(date).delete();
+    state.plans.delete(date); localSave(); render();
+  },
+};
+function localSave() {
+  ls.set("kondate.recipes", [...state.recipes.values()]);
+  ls.set("kondate.plans", Object.fromEntries(state.plans));
+}
+async function guard(p, okMsg) {
+  try { await p; if (okMsg) toast(okMsg); }
+  catch (e) {
+    if (e && e.code === "invalid_argument") { state.readOnly = true; toast("この献立帳は閲覧のみです。編集権限があるか確認してください"); }
+    else if (e && e.code === "quota_exceeded") toast("保存容量がいっぱいです。使わないレシピを削除してください");
+    else toast("保存できませんでした。通信状態を確認してもう一度お試しください");
+    render();
+  }
+}
+
+// ---- 提案ロジック ----
+function recent(date, days) {
+  const used = new Set(), proteins = [];
+  for (let i = 1; i <= days; i++) {
+    const p = planFor(addDays(date, -i));
+    if (!p) continue;
+    SLOTS.forEach(s => p[s] && used.add(p[s]));
+    const m = state.recipes.get(p.main);
+    if (i <= 1 && m) proteins.push(m.protein);
+  }
+  return { used, proteins };
+}
+function pick(cat, date, ctx, exclude) {
+  let pool = [...state.recipes.values()].filter(r => r.cat === cat && r.id !== exclude);
+  if (state.quick) { const q = pool.filter(r => r.time <= 20); if (q.length) pool = q; }
+  if (!pool.length) return null;
+  const { used, proteins } = recent(date, 4);
+  const main = ctx.main ? state.recipes.get(ctx.main) : null;
+  const w = pool.map(r => {
+    let s = 1;
+    if (used.has(r.id)) s *= 0.08;
+    if (cat === "main" && proteins.includes(r.protein)) s *= 0.25;
+    if (main && cat !== "main") {
+      if (r.genre === main.genre) s *= 2.5;
+      if (r.protein === main.protein) s *= 0.4;
+    }
+    return s;
+  });
+  let t = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < pool.length; i++) { t -= w[i]; if (t <= 0) return pool[i].id; }
+  return pool[pool.length - 1].id;
+}
+function propose(date) {
+  const p = {}; p.main = pick("main", date, p); p.side = pick("side", date, p); p.soup = pick("soup", date, p);
+  return p;
+}
+const planFor = date => state.plans.get(date) || state.drafts.get(date) || null;
+
+// ---- 描画 ----
+const view = $("#view");
+function render() {
+  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === state.view)));
+  const st = $("#status");
+  if (state.mode === "loading") { view.innerHTML = `<div class="emptybox"><h3>献立帳を開いています</h3><p class="note">保存した料理と献立を読み込んでいます。</p></div>`; return; }
+  if (state.view !== "recipes" && state.recipes.size === 0) { view.innerHTML = emptyRecipes(); bindEmpty(); return; }
+  ({ today: renderToday, week: renderWeek, shop: renderShop, recipes: renderRecipes })[state.view]();
+}
+
+function emptyRecipes() {
+  return `<div class="emptybox"><h3>レシピ帳がまだ空です</h3>
+  <p class="note">定番の家庭料理30品（主菜14・副菜10・汁物6）を入れると、すぐ献立を組めます。<br>自分の料理はレシピ帳タブから追加できます。</p>
+  <div class="row"><button class="btn primary" id="load-starter">定番30品を入れる</button><button class="btn" id="go-add">自分で追加する</button></div></div>`;
+}
+function bindEmpty() {
+  const l = $("#load-starter"); if (l) l.onclick = async () => {
+    l.disabled = true;
+    for (const r of STARTER) { await guard(store.saveRecipe(r)); if (state.readOnly) break; }
+    toast("定番30品を入れました");
+  };
+  const a = $("#go-add"); if (a) a.onclick = () => { state.view = "recipes"; state.editing = "new"; render(); };
+}
+
+function dishHTML(slot, id, fixed) {
+  const r = id && state.recipes.get(id);
+  const sh = fixed ? "" : `<button class="shuffle" data-shuffle="${slot}" aria-label="${CAT[slot]}を変える">↻ 変える</button>`;
+  if (!r) return `<div class="dish ${slot}"><div class="slot">${CAT[slot]}${sh}</div><div class="empty">レシピ帳に${CAT[slot]}がありません</div></div>`;
+  return `<div class="dish ${slot}">
+    <div class="slot"><span>${CAT[slot]}</span>${sh}</div>
+    <div class="name">${esc(r.name)}</div>
+    <div class="meta"><span class="tag p-${esc(r.protein)}">${esc(r.protein)}</span><span>${esc(r.genre)}</span><span><span class="num">${esc(r.time)}</span>分</span></div>
+    ${slot === "main" && r.ing?.length ? `<p class="ing">${r.ing.map(esc).join("・")}</p>` : ""}
+  </div>`;
+}
+
+function renderToday() {
+  const d = state.day, fixed = state.plans.has(d);
+  if (!fixed && !state.drafts.has(d)) state.drafts.set(d, propose(d));
+  const p = planFor(d), L = label(d);
+  const total = SLOTS.reduce((a, s) => a + (state.recipes.get(p[s])?.time || 0), 0);
+  const rel = d === TODAY ? "今日" : d === addDays(TODAY, 1) ? "明日" : d === addDays(TODAY, -1) ? "昨日" : "";
+  view.innerHTML = `
+  <div class="daybar">
+    <button class="btn small" id="prev" aria-label="前の日">‹ 前日</button>
+    <div class="date">${L.md}（${L.dow}）<small>${rel}</small></div>
+    <button class="btn small" id="next" aria-label="次の日">翌日 ›</button>
+  </div>
+  <div class="tray">
+    ${dishHTML("side", p.side, fixed)}
+    ${dishHTML("main", p.main, fixed)}
+    <div class="dish rice"><div class="slot">主食</div><div class="name">ご飯</div></div>
+    ${dishHTML("soup", p.soup, fixed)}
+  </div>
+  <div class="summary">
+    <div class="row">${fixed ? `<span class="badge fixed">決定済み</span>` : `<span class="badge proposed">提案</span>`}
+      <span class="total">調理の目安 合計 <span class="num">${total}</span>分（並行すればもっと短く）</span></div>
+    <div class="row">
+      ${fixed
+        ? `<button class="btn" id="unfix">献立を変更する</button>`
+        : `<button class="btn" id="reroll">全部変える</button><button class="btn primary" id="fix" ${state.readOnly ? "disabled" : ""}>この献立に決める</button>`}
+    </div>
+  </div>
+  <div class="opts">
+    <label><input type="checkbox" id="quick" ${state.quick ? "checked" : ""}> 時短（20分以内の料理を優先）</label>
+    <span>直近4日に出た料理と、前日と同じ主菜の食材は出にくくしています</span>
+  </div>`;
+  $("#prev").onclick = () => { state.day = addDays(d, -1); render(); };
+  $("#next").onclick = () => { state.day = addDays(d, 1); render(); };
+  $("#quick").onchange = e => { state.quick = e.target.checked; ls.set("kondate.quick", state.quick); state.drafts.delete(d); render(); };
+  view.querySelectorAll("[data-shuffle]").forEach(b => b.onclick = () => {
+    const s = b.dataset.shuffle, cur = { ...state.drafts.get(d) };
+    cur[s] = pick(s, d, s === "main" ? {} : cur, cur[s]);
+    state.drafts.set(d, cur); render();
+  });
+  const rr = $("#reroll"); if (rr) rr.onclick = () => { state.drafts.set(d, propose(d)); render(); };
+  const fx = $("#fix"); if (fx) fx.onclick = () => { const pl = state.drafts.get(d); state.drafts.delete(d); state.plans.set(d, pl); render(); guard(store.savePlan(d, pl), "献立を決めました"); };
+  const uf = $("#unfix"); if (uf) uf.onclick = () => { state.drafts.set(d, { ...state.plans.get(d) }); state.plans.delete(d); render(); guard(store.deletePlan(d)); };
+}
+
+function weekDates() { return Array.from({ length: 7 }, (_, i) => addDays(state.weekOf, i)); }
+
+function renderWeek() {
+  const dates = weekDates(), a = label(dates[0]), b = label(dates[6]);
+  const filled = dates.filter(d => state.plans.has(d)).length;
+  view.innerHTML = `
+  <div class="weekhead">
+    <div class="row"><button class="btn small" id="wprev" aria-label="前の週">‹</button>
+      <h2>${a.md}（月）〜 ${b.md}（日）</h2>
+      <button class="btn small" id="wnext" aria-label="次の週">›</button></div>
+    <div class="row"><span class="note"><span class="num">${filled}</span>/7日 決定済み</span>
+      <button class="btn primary" id="fillweek" ${state.readOnly || filled === 7 ? "disabled" : ""}>空いている日を埋める</button></div>
+  </div>
+  <div class="week">${dates.map(d => {
+    const L = label(d), p = state.plans.get(d);
+    const names = p ? SLOTS.map(s => { const r = state.recipes.get(p[s]); return r ? `<span class="${s === "main" ? "m" : ""}">${esc(r.name)}</span>` : ""; }).join("") : `<span class="none">未定</span>`;
+    return `<div class="wday ${d === TODAY ? "today" : ""}">
+      <div class="d ${L.day === 6 ? "sat" : L.day === 0 ? "sun" : ""}"><div class="dow">${L.dow}</div><div class="md">${L.md}</div></div>
+      <div class="menu">${names}</div>
+      <div class="act"><button class="btn small" data-open="${d}">${p ? "見る" : "考える"}</button></div>
+    </div>`; }).join("")}</div>
+  <p class="note">「空いている日を埋める」は、前の日との重なりを避けながら未定の日に献立を入れて保存します。</p>`;
+  $("#wprev").onclick = () => { state.weekOf = addDays(state.weekOf, -7); render(); };
+  $("#wnext").onclick = () => { state.weekOf = addDays(state.weekOf, 7); render(); };
+  view.querySelectorAll("[data-open]").forEach(b => b.onclick = () => { state.day = b.dataset.open; state.view = "today"; render(); });
+  $("#fillweek").onclick = async () => {
+    const todo = dates.filter(d => !state.plans.has(d));
+    for (const d of todo) { const p = state.drafts.get(d) || propose(d); state.drafts.delete(d); state.plans.set(d, p); }
+    render();
+    for (const d of todo) { await guard(store.savePlan(d, state.plans.get(d))); if (state.readOnly) break; }
+    toast(`${todo.length}日分の献立を入れました`);
+  };
+}
+
+function renderShop() {
+  const dates = weekDates().filter(d => d >= TODAY || state.weekOf > weekStart(TODAY));
+  const items = new Map();
+  for (const d of dates) {
+    const p = state.plans.get(d); if (!p) continue;
+    for (const s of SLOTS) {
+      const r = state.recipes.get(p[s]); if (!r) continue;
+      for (const raw of r.ing || []) {
+        const [name, ...q] = raw.trim().split(/\s+/); if (!name) continue;
+        const it = items.get(name) || { qty: [], dishes: new Set() };
+        if (q.length) it.qty.push(q.join(" "));
+        it.dishes.add(r.name); items.set(name, it);
+      }
+    }
+  }
+  const key = "kondate.shop." + state.weekOf;
+  const checked = new Set(ls.get(key, []));
+  const a = label(state.weekOf), b = label(addDays(state.weekOf, 6));
+  const list = [...items.entries()].sort((x, y) => (checked.has(x[0]) - checked.has(y[0])) || x[0].localeCompare(y[0], "ja"));
+  view.innerHTML = `
+  <div class="weekhead">
+    <div class="row"><button class="btn small" id="wprev" aria-label="前の週">‹</button>
+      <h2>${a.md}〜${b.md} の買い物</h2>
+      <button class="btn small" id="wnext" aria-label="次の週">›</button></div>
+    <div class="row"><span class="note"><span class="num">${list.length - list.filter(([n]) => checked.has(n)).length}</span>品 残り</span>
+      <button class="btn" id="copy" ${list.length ? "" : "disabled"}>リストをコピー</button></div>
+  </div>
+  ${list.length ? `<div class="shop">${list.map(([n, it], i) => `
+    <label class="${checked.has(n) ? "done" : ""}"><input type="checkbox" id="shop-${i}" data-item="${esc(n)}" ${checked.has(n) ? "checked" : ""}>
+      <span class="item">${esc(n)}</span><span class="qty">${esc(it.qty.join(" + "))}</span>
+      <span class="for">${esc([...it.dishes].join("、"))}</span></label>`).join("")}</div>
+    <p class="note">今日以降に決定済みの献立から集計しています。調味料も含むので、家にある物はチェックで消してください。チェックはこの端末に保存されます。</p>`
+  : `<div class="emptybox"><h3>この週の決定済み献立がありません</h3><p class="note">「今週」タブで献立を決めると、材料がここに集まります。</p><button class="btn primary" id="gowk">今週の献立へ</button></div>`}`;
+  $("#wprev").onclick = () => { state.weekOf = addDays(state.weekOf, -7); render(); };
+  $("#wnext").onclick = () => { state.weekOf = addDays(state.weekOf, 7); render(); };
+  const g = $("#gowk"); if (g) g.onclick = () => { state.view = "week"; render(); };
+  view.querySelectorAll("[data-item]").forEach(c => c.onchange = () => {
+    c.checked ? checked.add(c.dataset.item) : checked.delete(c.dataset.item);
+    ls.set(key, [...checked]); render();
+  });
+  const cp = $("#copy"); if (cp) cp.onclick = () => {
+    const text = list.filter(([n]) => !checked.has(n)).map(([n, it]) => `・${n}${it.qty.length ? " " + it.qty.join(" + ") : ""}`).join("\n");
+    navigator.clipboard.writeText(text).then(() => toast("コピーしました"), () => toast("コピーできませんでした。リストを長押しで選択してください"));
+  };
+}
+
+function renderRecipes() {
+  const all = [...state.recipes.values()].sort((a, b) => SLOTS.indexOf(a.cat) - SLOTS.indexOf(b.cat) || a.name.localeCompare(b.name, "ja"));
+  const shown = state.filter === "all" ? all : all.filter(r => r.cat === state.filter);
+  const ed = state.editing && state.editing !== "new" ? state.recipes.get(state.editing) : null;
+  const count = c => all.filter(r => r.cat === c).length;
+  view.innerHTML = `
+  ${state.editing ? formHTML(ed) : ""}
+  <div class="weekhead">
+    <div class="filters">
+      <button class="chip" aria-pressed="${state.filter === "all"}" data-f="all">すべて ${all.length}</button>
+      ${SLOTS.map(s => `<button class="chip" aria-pressed="${state.filter === s}" data-f="${s}">${CAT[s]} ${count(s)}</button>`).join("")}
+    </div>
+    ${state.editing ? "" : `<button class="btn primary" id="add" ${state.readOnly ? "disabled" : ""}>＋ 料理を追加</button>`}
+  </div>
+  ${all.length ? `<div class="rlist">${shown.map(r => `
+    <button class="rcard" data-edit="${esc(r.id)}">
+      <span class="n">${esc(r.name)}</span>
+      <span class="meta"><span>${CAT[r.cat]}</span><span class="tag p-${esc(r.protein)}">${esc(r.protein)}</span><span>${esc(r.genre)}</span><span><span class="num">${esc(r.time)}</span>分</span></span>
+    </button>`).join("")}</div>` : emptyRecipes()}`;
+  if (!all.length) bindEmpty();
+  view.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { state.filter = b.dataset.f; render(); });
+  view.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => { state.editing = b.dataset.edit; render(); window.scrollTo({ top: 0 }); });
+  const ad = $("#add"); if (ad) ad.onclick = () => { state.editing = "new"; render(); };
+  if (state.editing) bindForm(ed);
+}
+
+function formHTML(r) {
+  const v = r || { name: "", cat: state.filter !== "all" ? state.filter : "main", genre: "和", protein: "肉", time: 20, ing: [] };
+  const opt = (arr, cur) => arr.map(x => `<option value="${x[0]}" ${x[0] === cur ? "selected" : ""}>${x[1]}</option>`).join("");
+  return `<form class="form" id="rform">
+    <h3>${r ? "料理を編集" : "料理を追加"}</h3>
+    <div class="fgrid">
+      <label class="field" style="grid-column:1/-1">料理名<input id="f-name" required maxlength="40" value="${esc(v.name)}" placeholder="例：鶏のから揚げ"></label>
+      <label class="field">区分<select id="f-cat">${opt(SLOTS.map(s => [s, CAT[s]]), v.cat)}</select></label>
+      <label class="field">ジャンル<select id="f-genre">${opt(["和","洋","中","他"].map(x => [x, x]), v.genre)}</select></label>
+      <label class="field">主な食材<select id="f-protein">${opt(["肉","魚","卵・豆","野菜"].map(x => [x, x]), v.protein)}</select></label>
+      <label class="field">調理時間（分）<input id="f-time" type="number" min="1" max="240" value="${esc(v.time)}"></label>
+    </div>
+    <label class="field">材料（1行に1つ。「食材名 分量」の形にすると買い物リストで分量も出ます）
+      <textarea id="f-ing" placeholder="鶏もも肉 2枚&#10;しょうが 1かけ">${(v.ing || []).map(esc).join("\n")}</textarea></label>
+    <div class="row" style="justify-content:space-between">
+      <div class="row"><button class="btn primary" type="submit">${r ? "保存" : "追加"}</button><button class="btn" type="button" id="f-cancel">やめる</button></div>
+      ${r ? `<button class="btn danger" type="button" id="f-del">削除</button>` : ""}
+    </div>
+  </form>`;
+}
+function bindForm(r) {
+  $("#f-name").focus();
+  $("#f-cancel").onclick = () => { state.editing = null; render(); };
+  $("#rform").onsubmit = e => {
+    e.preventDefault();
+    const name = $("#f-name").value.trim(); if (!name) return;
+    const rec = {
+      id: r ? r.id : "u-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name, cat: $("#f-cat").value, genre: $("#f-genre").value, protein: $("#f-protein").value,
+      time: Math.max(1, Math.min(240, parseInt($("#f-time").value, 10) || 20)),
+      ing: $("#f-ing").value.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 40),
+    };
+    state.recipes.set(rec.id, rec); state.editing = null; render();
+    guard(store.saveRecipe(rec), r ? "保存しました" : `「${name}」を追加しました`);
+  };
+  const del = $("#f-del"); if (del) del.onclick = () => {
+    if (!del.classList.contains("armed")) { del.classList.add("armed"); del.textContent = "もう一度押すと削除"; return; }
+    state.recipes.delete(r.id); state.editing = null; render();
+    guard(store.deleteRecipe(r.id), "削除しました");
+  };
+}
+
+let toastT;
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2400); }
+
+document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => {
+  state.view = b.dataset.view; state.editing = null;
+  if (state.view === "week" || state.view === "shop") state.weekOf = weekStart(state.day);
+  render();
+});
+
+// ---- 起動 ----
+function startLocal() {
+  state.mode = "local";
+  const rs = ls.get("kondate.recipes", null);
+  (rs || STARTER).forEach(r => state.recipes.set(r.id, r));
+  Object.entries(ls.get("kondate.plans", {})).forEach(([d, p]) => state.plans.set(d, p));
+  $("#status").textContent = "この端末に保存しています";
+  render();
+}
+// 編集フォームを開いている間は、他の人の更新で入力が消えないよう再描画を待つ
+const softRender = () => { if (!(state.view === "recipes" && state.editing)) render(); };
+function startDb() {
+  const st = $("#status");
+  let gotR = false, gotP = false;
+  const timer = setTimeout(() => { st.textContent = "保存先に接続できません。表示が古い可能性があります"; st.classList.add("warn"); }, 10000);
+  const ready = () => { if (gotR && gotP) { clearTimeout(timer); st.textContent = "家族と共有して保存しています"; st.classList.remove("warn"); } };
+  db.collection("recipes").onSnapshot(snap => {
+    state.recipes = new Map(snap.docs.map(d => [d.id, { id: d.id, ...d.data() }]));
+    if (!snap.metadata.fromCache) { gotR = true; ready(); }
+    if (state.mode === "loading" && (gotR || snap.size)) state.mode = "db";
+    softRender();
+  }, () => { clearTimeout(timer); st.textContent = "レシピを読み込めませんでした"; st.classList.add("warn"); });
+  db.collection("plans").onSnapshot(snap => {
+    state.plans = new Map(snap.docs.map(d => [d.id, d.data()]));
+    if (!snap.metadata.fromCache) { gotP = true; ready(); }
+    softRender();
+  }, () => { clearTimeout(timer); st.textContent = "献立を読み込めませんでした"; st.classList.add("warn"); });
+}
+
+render();
+function boot(tries) {
+  const use = window.claude && window.claude.use;
+  if (!use) return tries > 0 ? setTimeout(() => boot(tries - 1), 300) : startLocal();
+  use("db").then(d => { if (d) { db = d; startDb(); } else startLocal(); }, startLocal);
+}
+boot(5);
+})();
+</script>
+</body>
+</html>
