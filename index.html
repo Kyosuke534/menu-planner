@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>きょうの献立帳</title>
+<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
@@ -20,6 +21,7 @@
   --accent-soft: #DCEBE2;
   --pop: #C8551F;           /* 柿色。使うのは提案ラベルだけ */
   --pop-soft: #F7E3D8;
+  --pop-ink: #FFFFFF;
   --meat: #B5473A; --fish: #2C6A92; --bean: #A7811B; --veg: #4C8A3A;
   --f-display: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif;
   --f-body: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
@@ -27,11 +29,11 @@
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #121815; --surface: #1A221E; --tray: #222C27; --ink: #E5ECE7; --muted: #94A39A; --line: #2F3A34;
-  --accent: #6FBF93; --accent-ink: #0E1A14; --accent-soft: #23392D; --pop: #F08A55; --pop-soft: #3A2519;
+  --accent: #6FBF93; --accent-ink: #0E1A14; --accent-soft: #23392D; --pop: #F08A55; --pop-soft: #3A2519; --pop-ink: #2A140A;
   --meat: #E07B6E; --fish: #6FA9D3; --bean: #D8B24E; --veg: #86C26F; color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #121815; --surface: #1A221E; --tray: #222C27; --ink: #E5ECE7; --muted: #94A39A; --line: #2F3A34;
-  --accent: #6FBF93; --accent-ink: #0E1A14; --accent-soft: #23392D; --pop: #F08A55; --pop-soft: #3A2519;
+  --accent: #6FBF93; --accent-ink: #0E1A14; --accent-soft: #23392D; --pop: #F08A55; --pop-soft: #3A2519; --pop-ink: #2A140A;
   --meat: #E07B6E; --fish: #6FA9D3; --bean: #D8B24E; --veg: #86C26F; color-scheme: dark; }
 
 * { box-sizing: border-box; }
@@ -110,6 +112,25 @@ nav.tabs button[aria-selected="true"] { background: var(--surface); color: var(-
 .wday .menu { min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .9rem; }
 .wday .menu .m { font-weight: 700; }
 .wday .menu .none { color: var(--muted); }
+.wday .menu .out { color: var(--pop); font-weight: 700; }
+
+/* 外食 */
+.segrow { margin-bottom: 12px; }
+.seg { display: inline-flex; background: var(--tray); border-radius: 999px; padding: 3px; gap: 2px; }
+.seg button { border: 0; background: transparent; padding: 5px 16px; border-radius: 999px; font-weight: 700; font-size: .85rem; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+.seg button:disabled { cursor: default; }
+.outwrap { background: var(--tray); border-radius: 22px; padding: 14px; display: grid; gap: 12px; }
+.noren { position: relative; background: var(--pop); color: var(--pop-ink); border-radius: 14px 14px 4px 4px; padding: 18px 20px 38px; text-align: center; display: grid; gap: 2px; }
+.noren::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 24px;
+  background: linear-gradient(90deg, transparent calc(33.33% - 2px), var(--tray) calc(33.33% - 2px), var(--tray) calc(33.33% + 2px), transparent calc(33.33% + 2px), transparent calc(66.66% - 2px), var(--tray) calc(66.66% - 2px), var(--tray) calc(66.66% + 2px), transparent calc(66.66% + 2px)); }
+.noren .slot { font-size: .72rem; letter-spacing: .2em; font-weight: 700; opacity: .85; }
+.noren .oname { font-family: var(--f-display); font-weight: 900; font-size: 2rem; line-height: 1.3; }
+.noren .hint { font-size: .85rem; opacity: .9; margin: 0; }
+.outinfo { background: var(--surface); border-radius: 14px; padding: 12px 16px; display: grid; gap: 8px; }
+.outinfo .meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: .8rem; color: var(--muted); }
+.why { margin: 0; font-size: .9rem; }
+.alts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .82rem; color: var(--muted); }
 @media (max-width: 560px) { .wday { grid-template-columns: 52px 1fr; } .wday .act { grid-column: 1 / -1; justify-self: end; } }
 
 /* 買い物 */
@@ -201,6 +222,32 @@ const STARTER = [
   ["r-minestrone","ミネストローネ","soup","洋","野菜",25,["トマト缶 1缶","玉ねぎ 1個","にんじん 1/2本","ベーコン 2枚"]],
 ].map(([id,name,cat,genre,protein,time,ing]) => ({ id, name, cat, genre, protein, time, ing }));
 
+// 外食ジャンル: [id, 名前, 系統, 主な食材, 予算(1気軽 2ふつう 3ごちそう), ひとこと]
+const EATOUT = [
+  ["o-ramen","ラーメン","中","肉",1,"醤油・味噌・豚骨・つけ麺"],
+  ["o-udon","うどん・そば","和","野菜",1,"天ぷらや丼とセットでも"],
+  ["o-teishoku","定食屋","和","魚",1,"焼き魚定食・生姜焼き定食"],
+  ["o-curry","カレー","他","肉",1,"インドカレー・スープカレーも"],
+  ["o-burger","ハンバーガー","洋","肉",1,"チェーンからグルメバーガーまで"],
+  ["o-don","丼もの","和","肉",1,"牛丼・天丼・海鮮丼"],
+  ["o-tonkatsu","とんかつ","和","肉",2,"ロース・ヒレ・カツ丼"],
+  ["o-kaiten","回転寿司","和","魚",2,"好きな物を好きなだけ"],
+  ["o-okonomi","お好み焼き・もんじゃ","和","卵・豆",2,"自分で焼くのも楽しい"],
+  ["o-pasta","パスタ・ピザ","洋","野菜",2,"気軽なイタリアン"],
+  ["o-chuka","町中華","中","肉",2,"餃子・炒飯・麻婆豆腐"],
+  ["o-korean","韓国料理","アジア","肉",2,"サムギョプサル・スンドゥブ"],
+  ["o-ethnic","タイ・ベトナム料理","アジア","野菜",2,"ガパオ・フォー・生春巻き"],
+  ["o-yoshoku","洋食屋","洋","卵・豆",2,"オムライス・ハンバーグ"],
+  ["o-izakaya","居酒屋・焼き鳥","和","肉",2,"いろいろ少しずつ"],
+  ["o-yakiniku","焼肉","アジア","肉",3,"しっかり食べたい日に"],
+  ["o-sushi","お寿司屋さん","和","魚",3,"カウンターでゆっくり"],
+  ["o-shabu","しゃぶしゃぶ・すき焼き","和","肉",3,"野菜もたっぷり"],
+  ["o-tempura","天ぷら","和","魚",3,"揚げたてを味わう"],
+  ["o-bistro","ビストロ・フレンチ","洋","魚",3,"記念日や特別な日に"],
+].map(([id,name,style,protein,budget,hint]) => ({ id, name, style, protein, budget, hint }));
+const OUT = new Map(EATOUT.map(o => [o.id, o]));
+const BUDGET = { 1: "¥ 気軽（〜1,000円）", 2: "¥¥ ふつう（〜2,500円）", 3: "¥¥¥ ごちそう（3,000円〜）" };
+const STYLE_NAME = { 和: "和食", 洋: "洋食", 中: "中華", アジア: "アジア料理", 他: "その他" };
 const CAT = { main: "主菜", side: "副菜", soup: "汁物" };
 const SLOTS = ["main", "side", "soup"];
 const DOW = ["日","月","火","水","木","金","土"];
@@ -233,6 +280,9 @@ const state = {
   filter: "all",
   editing: null,         // null | "new" | recipe id
   readOnly: false,
+  outMode: new Map(),    // date -> 外食モード（未保存）
+  outDrafts: new Map(),  // date -> {id, alts}
+  budget: ls.get("kondate.budget", 0),
 };
 let db = null;
 
@@ -272,15 +322,54 @@ async function guard(p, okMsg) {
 
 // ---- 提案ロジック ----
 function recent(date, days) {
-  const used = new Set(), proteins = [];
+  const used = new Set(), proteins = [], outs = new Set();
   for (let i = 1; i <= days; i++) {
     const p = planFor(addDays(date, -i));
     if (!p) continue;
+    if (p.eatOut) { outs.add(p.eatOut); const o = OUT.get(p.eatOut); if (i <= 1 && o) proteins.push(o.protein); continue; }
     SLOTS.forEach(s => p[s] && used.add(p[s]));
     const m = state.recipes.get(p.main);
     if (i <= 1 && m) proteins.push(m.protein);
   }
-  return { used, proteins };
+  return { used, proteins, outs };
+}
+// 直近5日の家ごはん主菜の系統（和・洋・中）を数える
+function homeStyles(date) {
+  const c = {};
+  for (let i = 1; i <= 5; i++) {
+    const p = planFor(addDays(date, -i)); const m = p && !p.eatOut && state.recipes.get(p.main);
+    if (m && m.genre !== "他") c[m.genre] = (c[m.genre] || 0) + 1;
+  }
+  return c;
+}
+function pickOut(date, exclude) {
+  let pool = EATOUT.filter(o => o.id !== exclude);
+  const b = pool.filter(o => !state.budget || o.budget === state.budget); if (b.length) pool = b;
+  const { outs } = recent(date, 14), { proteins } = recent(date, 1), st = homeStyles(date);
+  const w = pool.map(o => {
+    let s = 1;
+    if (outs.has(o.id)) s *= 0.1;
+    if (proteins.includes(o.protein)) s *= 0.3;
+    if ((st[o.style] || 0) >= 2) s *= 0.4;
+    return s;
+  });
+  let t = Math.random() * w.reduce((a, x) => a + x, 0);
+  for (let i = 0; i < pool.length; i++) { t -= w[i]; if (t <= 0) return pool[i].id; }
+  return pool[pool.length - 1].id;
+}
+function altsFor(date, id) {
+  const seen = new Set([id]), a = [];
+  for (let i = 0; i < 20 && a.length < 3; i++) { const x = pickOut(date, id); if (!seen.has(x)) { seen.add(x); a.push(x); } }
+  return a;
+}
+function whyOut(date, o) {
+  const { proteins, outs } = { ...recent(date, 1), outs: recent(date, 14).outs };
+  const top = Object.entries(homeStyles(date)).sort((a, b) => b[1] - a[1])[0];
+  const parts = [];
+  if (proteins[0] && proteins[0] !== o.protein) parts.push(`前日は${proteins[0]}が中心だったので、${o.protein}中心のジャンルにしました`);
+  if (top && top[1] >= 2 && top[0] !== o.style) parts.push(`最近は家で${STYLE_NAME[top[0]]}が続いているので、気分転換になります`);
+  if (!outs.has(o.id)) parts.push("ここ2週間は行っていないジャンルです");
+  return parts.length ? parts.join("。") + "。" : "今日の気分で選んでみましょう。";
 }
 function pick(cat, date, ctx, exclude) {
   let pool = [...state.recipes.values()].filter(r => r.cat === cat && r.id !== exclude);
@@ -344,7 +433,69 @@ function dishHTML(slot, id, fixed) {
   </div>`;
 }
 
+const segHTML = (out, fixed) => `<div class="row segrow"><div class="seg" role="group" aria-label="家で作るか外食か">
+  <button id="seg-home" aria-pressed="${!out}" ${fixed ? "disabled" : ""}>家で作る</button>
+  <button id="seg-out" aria-pressed="${out}" ${fixed ? "disabled" : ""}>外食にする</button></div>
+  ${fixed ? `<span class="note">決定済みの日は「変更する」から切り替えられます</span>` : ""}</div>`;
+function bindSeg(d) {
+  $("#seg-home").onclick = () => { state.outMode.set(d, false); render(); };
+  $("#seg-out").onclick = () => { state.outMode.set(d, true); render(); };
+}
+
+function renderOut() {
+  const d = state.day, saved = state.plans.get(d), fixed = !!saved;
+  let dr = fixed ? { id: saved.eatOut, alts: [] } : state.outDrafts.get(d);
+  if (!dr) { const id = pickOut(d); dr = { id, alts: altsFor(d, id) }; state.outDrafts.set(d, dr); }
+  const o = OUT.get(dr.id), L = label(d);
+  const rel = d === TODAY ? "今日" : d === addDays(TODAY, 1) ? "明日" : d === addDays(TODAY, -1) ? "昨日" : "";
+  view.innerHTML = `
+  <div class="daybar">
+    <button class="btn small" id="prev" aria-label="前の日">‹ 前日</button>
+    <div class="date">${L.md}（${L.dow}）<small>${rel}</small></div>
+    <button class="btn small" id="next" aria-label="次の日">翌日 ›</button>
+  </div>
+  ${segHTML(true, fixed)}
+  <div class="outwrap">
+    <div class="noren"><div class="slot">外食のジャンル</div><div class="oname">${esc(o ? o.name : "（削除されたジャンル）")}</div>${o ? `<p class="hint">${esc(o.hint)}</p>` : ""}</div>
+    ${o ? `<div class="outinfo">
+      <div class="meta"><span class="tag p-${o.protein}">${o.protein}</span><span>${STYLE_NAME[o.style]}</span><span>${BUDGET[o.budget]}</span></div>
+      <p class="why">${esc(whyOut(d, o))}</p>
+      ${fixed || !dr.alts.length ? "" : `<div class="alts">ほかの候補：${dr.alts.map(id => `<button class="chip" data-alt="${id}">${esc(OUT.get(id).name)}</button>`).join("")}</div>`}
+    </div>` : ""}
+  </div>
+  <div class="summary">
+    <div class="row">${fixed ? `<span class="badge fixed">外食に決定</span>` : `<span class="badge proposed">提案</span>`}
+      <span class="total">外食の日は買い物リストに入りません</span></div>
+    <div class="row">${fixed
+      ? `<button class="btn" id="unfix">変更する</button>`
+      : `<button class="btn" id="reroll">別のジャンル</button><button class="btn primary" id="fix" ${state.readOnly ? "disabled" : ""}>外食に決める</button>`}</div>
+  </div>
+  ${fixed ? "" : `<div class="opts"><span>予算（1人あたり）</span>
+    <div class="filters" style="margin:0">${[0, 1, 2, 3].map(b => `<button class="chip" aria-pressed="${state.budget === b}" data-budget="${b}">${b ? BUDGET[b] : "こだわらない"}</button>`).join("")}</div>
+    <span>最近2週間に行ったジャンル、前日と同じ食材、家で続いている系統は出にくくしています</span></div>`}`;
+  $("#prev").onclick = () => { state.day = addDays(d, -1); render(); };
+  $("#next").onclick = () => { state.day = addDays(d, 1); render(); };
+  bindSeg(d);
+  view.querySelectorAll("[data-alt]").forEach(b => b.onclick = () => {
+    const id = b.dataset.alt; state.outDrafts.set(d, { id, alts: dr.alts.map(x => x === id ? dr.id : x) }); render();
+  });
+  view.querySelectorAll("[data-budget]").forEach(b => b.onclick = () => {
+    state.budget = +b.dataset.budget; ls.set("kondate.budget", state.budget); state.outDrafts.delete(d); render();
+  });
+  const rr = $("#reroll"); if (rr) rr.onclick = () => { const id = pickOut(d, dr.id); state.outDrafts.set(d, { id, alts: altsFor(d, id) }); render(); };
+  const fx = $("#fix"); if (fx) fx.onclick = () => {
+    const pl = { eatOut: dr.id }; state.outDrafts.delete(d); state.plans.set(d, pl); render();
+    guard(store.savePlan(d, pl), "外食に決めました");
+  };
+  const uf = $("#unfix"); if (uf) uf.onclick = () => {
+    state.outDrafts.set(d, { id: saved.eatOut, alts: altsFor(d, saved.eatOut) }); state.outMode.set(d, true);
+    state.plans.delete(d); render(); guard(store.deletePlan(d));
+  };
+}
+
 function renderToday() {
+  const sp = state.plans.get(state.day);
+  if (sp ? sp.eatOut : state.outMode.get(state.day)) return renderOut();
   const d = state.day, fixed = state.plans.has(d);
   if (!fixed && !state.drafts.has(d)) state.drafts.set(d, propose(d));
   const p = planFor(d), L = label(d);
@@ -356,6 +507,7 @@ function renderToday() {
     <div class="date">${L.md}（${L.dow}）<small>${rel}</small></div>
     <button class="btn small" id="next" aria-label="次の日">翌日 ›</button>
   </div>
+  ${segHTML(false, fixed)}
   <div class="tray">
     ${dishHTML("side", p.side, fixed)}
     ${dishHTML("main", p.main, fixed)}
@@ -377,6 +529,7 @@ function renderToday() {
   </div>`;
   $("#prev").onclick = () => { state.day = addDays(d, -1); render(); };
   $("#next").onclick = () => { state.day = addDays(d, 1); render(); };
+  bindSeg(d);
   $("#quick").onchange = e => { state.quick = e.target.checked; ls.set("kondate.quick", state.quick); state.drafts.delete(d); render(); };
   view.querySelectorAll("[data-shuffle]").forEach(b => b.onclick = () => {
     const s = b.dataset.shuffle, cur = { ...state.drafts.get(d) };
@@ -403,7 +556,7 @@ function renderWeek() {
   </div>
   <div class="week">${dates.map(d => {
     const L = label(d), p = state.plans.get(d);
-    const names = p ? SLOTS.map(s => { const r = state.recipes.get(p[s]); return r ? `<span class="${s === "main" ? "m" : ""}">${esc(r.name)}</span>` : ""; }).join("") : `<span class="none">未定</span>`;
+    const names = p && p.eatOut ? `<span class="out">外食：${esc(OUT.get(p.eatOut)?.name || "")}</span>` : p ? SLOTS.map(s => { const r = state.recipes.get(p[s]); return r ? `<span class="${s === "main" ? "m" : ""}">${esc(r.name)}</span>` : ""; }).join("") : `<span class="none">未定</span>`;
     return `<div class="wday ${d === TODAY ? "today" : ""}">
       <div class="d ${L.day === 6 ? "sat" : L.day === 0 ? "sun" : ""}"><div class="dow">${L.dow}</div><div class="md">${L.md}</div></div>
       <div class="menu">${names}</div>
